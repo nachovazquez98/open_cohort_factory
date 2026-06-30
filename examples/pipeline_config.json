@@ -1,0 +1,76 @@
+{
+  "name": "demo_cohort_pipeline",
+  "description": "Example open-source cohort pipeline with generic tabular stages.",
+  "sources": {
+    "customers": {
+      "role": "entity_roster",
+      "path": "examples/data/customers.csv",
+      "format": "csv",
+      "primary_keys": ["customer_id"]
+    },
+    "balances": {
+      "role": "monthly_snapshot",
+      "path": "examples/data/balances.csv",
+      "format": "csv",
+      "primary_keys": ["customer_id", "as_of_month"]
+    }
+  },
+  "stages": [
+    {
+      "name": "customer_projection",
+      "kind": "select_columns",
+      "inputs": ["customers"],
+      "output": "customer_base",
+      "params": {
+        "columns": ["customer_id", "segment"]
+      }
+    },
+    {
+      "name": "balance_filter",
+      "kind": "filter_rows",
+      "inputs": ["balances"],
+      "output": "current_balances",
+      "params": {
+        "query": "as_of_month == '2026-05'"
+      }
+    },
+    {
+      "name": "customer_join",
+      "kind": "join",
+      "inputs": ["customer_base", "current_balances"],
+      "output": "joined_features",
+      "params": {
+        "how": "left",
+        "on": ["customer_id"]
+      }
+    },
+    {
+      "name": "segment_aggregate",
+      "kind": "aggregate",
+      "inputs": ["joined_features"],
+      "output": "segment_summary",
+      "params": {
+        "group_by": ["segment"],
+        "aggregations": {
+          "balance_amount": ["sum", "mean", "max"]
+        }
+      }
+    },
+    {
+      "name": "finalize_output",
+      "kind": "finalize_columns",
+      "inputs": ["joined_features"],
+      "output": "final_features",
+      "params": {
+        "columns": ["customer_id", "segment", "balance_amount", "utilization_ratio"]
+      }
+    }
+  ],
+  "outputs": {
+    "directory": "examples/output",
+    "final_dataset": "final_features",
+    "format": "csv",
+    "persist_intermediate": true,
+    "write_quality_report": true
+  }
+}
